@@ -1,0 +1,12 @@
+{
+  "name": "Waymark",
+  "description": "A private, owner-only personal video journal for uploading, editing, and organizing daily reflections, consistency streaks, and places along your journey.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

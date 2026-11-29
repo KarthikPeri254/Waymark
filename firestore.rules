@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidOptionalCoords(data) {
+      return (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90))
+        && (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180));
+    }
+
+    function isValidThumbnail(url) {
+      return url is string
+        && url.size() <= 160000
+        && (url.size() == 0 || (url.size() >= 23 && url[0:23] == 'data:image/jpeg;base64,'));
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'dailyGoalLabel',
+          'weeklyTargetDays', 'vaultLockEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'dailyGoalLabel',
+          'weeklyTargetDays', 'vaultLockEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.email is string && data.email.size() <= 254
+        && data.dailyGoalLabel is string && data.dailyGoalLabel.size() <= 140
+        && data.weeklyTargetDays is int && data.weeklyTargetDays >= 1 && data.weeklyTargetDays <= 7
+        && data.vaultLockEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEditConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll([
+          'trimStart', 'trimEnd', 'filterPreset', 'brightness', 'contrast',
+          'saturation', 'playbackRate', 'volume', 'muted', 'rotation',
+          'mirrored', 'captionText'
+        ])
+        && cfg.keys().hasOnly([
+          'trimStart', 'trimEnd', 'filterPreset', 'brightness', 'contrast',
+          'saturation', 'playbackRate', 'volume', 'muted', 'rotation',
+          'mirrored', 'captionText'
+        ])
+        && cfg.trimStart is number && cfg.trimStart >= 0 && cfg.trimStart <= 14400
+        && cfg.trimEnd is number && cfg.trimEnd >= 0 && cfg.trimEnd <= 14400 && cfg.trimEnd >= cfg.trimStart
+        && cfg.filterPreset is string && cfg.filterPreset.size() <= 32
+        && cfg.filterPreset in ['natural', 'warm35mm', 'monochrome', 'golden', 'slate']
+        && cfg.brightness is number && cfg.brightness >= 50 && cfg.brightness <= 150
+        && cfg.contrast is number && cfg.contrast >= 50 && cfg.contrast <= 150
+        && cfg.saturation is number && cfg.saturation >= 0 && cfg.saturation <= 200
+        && cfg.playbackRate is number && cfg.playbackRate >= 0.5 && cfg.playbackRate <= 2.0
+        && cfg.volume is number && cfg.volume >= 0 && cfg.volume <= 1
+        && cfg.muted is bool
+        && cfg.rotation is int && cfg.rotation in [0, 90, 180, 270]
+        && cfg.mirrored is bool
+        && cfg.captionText is string && cfg.captionText.size() <= 160;
+    }
+
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 8
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 40));
+    }
+
+    function isValidChapters(chapters) {
+      return chapters is list
+        && chapters.size() <= 20
+        && (chapters.size() == 0 || (
+          chapters[0] is map
+          && chapters[0].keys().hasAll(['timeSec', 'label'])
+          && chapters[0].keys().hasOnly(['timeSec', 'label'])
+          && chapters[0].timeSec is number && chapters[0].timeSec >= 0 && chapters[0].timeSec <= 14400
+          && chapters[0].label is string && chapters[0].label.size() >= 1 && chapters[0].label.size() <= 100
+        ));
+    }
+
+    function isValidJournalEntry(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'reflection', 'recordedDate', 'placeName',
+          'placeRegion', 'consistencyScore', 'mood', 'tags', 'durationSec',
+          'fileName', 'fileSizeBytes', 'mimeType', 'thumbnailDataUrl',
+          'editConfig', 'chapters', 'isArchived', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'reflection', 'recordedDate', 'placeName',
+          'placeRegion', 'latitude', 'longitude', 'consistencyScore', 'mood',
+          'tags', 'durationSec', 'fileName', 'fileSizeBytes', 'mimeType',
+          'thumbnailDataUrl', 'editConfig', 'chapters', 'isArchived',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.reflection is string && data.reflection.size() <= 5000
+        && isValidDateString(data.recordedDate)
+        && data.placeName is string && data.placeName.size() <= 120
+        && data.placeRegion is string && data.placeRegion.size() <= 120
+        && isValidOptionalCoords(data)
+        && data.consistencyScore is int && data.consistencyScore >= 1 && data.consistencyScore <= 5
+        && data.mood is string && data.mood.size() <= 32
+        && data.mood in ['focused', 'grateful', 'reflective', 'challenged', 'energized', 'calm']
+        && isValidTags(data.tags)
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 14400
+        && data.fileName is string && data.fileName.size() <= 200
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 4294967296
+        && data.mimeType is string && data.mimeType.size() <= 80
+        && isValidThumbnail(data.thumbnailDataUrl)
+        && isValidEditConfig(data.editConfig)
+        && isValidChapters(data.chapters)
+        && data.isArchived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJourneyPlace(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'region', 'notes', 'firstVisitedDate',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'region', 'notes', 'firstVisitedDate',
+          'latitude', 'longitude', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.region is string && data.region.size() <= 120
+        && data.notes is string && data.notes.size() <= 1000
+        && isValidDateString(data.firstVisitedDate)
+        && isValidOptionalCoords(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      // Strictly owner-only PII isolation; listing users is forbidden
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update personal consistency settings & vault preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'dailyGoalLabel', 'weeklyTargetDays',
+            'vaultLockEnabled', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /entries/{entryId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidJournalEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidJournalEntry(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            // Action 1: Save non-destructive video edits, chapters, or poster frame
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'editConfig', 'chapters', 'thumbnailDataUrl', 'updatedAt'
+            ])
+            ||
+            // Action 2: Edit reflection notes, place, date, mood, consistency score, or tags
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'reflection', 'recordedDate', 'placeName', 'placeRegion',
+              'latitude', 'longitude', 'consistencyScore', 'mood', 'tags', 'updatedAt'
+            ])
+            ||
+            // Action 3: Re-link local video file metadata
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fileName', 'fileSizeBytes', 'mimeType', 'durationSec',
+              'thumbnailDataUrl', 'editConfig', 'updatedAt'
+            ])
+            ||
+            // Action 4: Archive or restore entry
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isArchived', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /places/{placeId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(placeId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(placeId)
+          && isValidJourneyPlace(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(placeId)
+          && isValidJourneyPlace(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            // Action: Update journey place details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'region', 'notes', 'firstVisitedDate',
+              'latitude', 'longitude', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(placeId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
