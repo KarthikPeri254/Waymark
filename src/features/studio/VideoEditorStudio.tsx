@@ -34,22 +34,22 @@ import {
   type RotationDegrees,
   type VideoChapter,
   type VideoEditConfig,
-} from '../types/journal';
+} from '../../types/journal';
 import {
   captureVideoFrameAsJpeg,
   extractVideoMetadataAndPoster,
   loadVideoFromVault,
   saveVideoToVault,
   validateVideoFile,
-} from '../lib/videoVault';
-import { exportEditedVideo } from '../lib/videoExport';
+} from '../../services/videoVault';
+import { exportEditedVideo } from '../../utils/videoExport';
 import {
   deleteJournalEntry,
   relinkEntryVideoMetadata,
   saveEntryVideoEdits,
   setEntryArchived,
   updateEntryJournalDetails,
-} from '../lib/journalService';
+} from '../../services/journalService';
 
 interface VideoEditorStudioProps {
   uid: string;

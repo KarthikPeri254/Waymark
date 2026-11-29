@@ -11,15 +11,15 @@ import {
   Shield,
   SlidersHorizontal,
 } from 'lucide-react';
-import { auth, googleProvider } from './lib/firebase';
+import { auth, googleProvider } from './services/firebase';
 import {
   ensureUserProfile,
   subscribeJournalEntries,
   subscribeJourneyPlaces,
   subscribeUserProfile,
-} from './lib/journalService';
-import { getVaultStatsForOwner } from './lib/videoVault';
-import { computeConsistencyStats } from './lib/consistency';
+} from './services/journalService';
+import { getVaultStatsForOwner } from './services/videoVault';
+import { computeConsistencyStats } from './utils/consistency';
 import {
   computeCssFilter,
   formatEditorialDate,
@@ -30,12 +30,12 @@ import {
   type MoodOption,
   type UserProfile,
 } from './types/journal';
-import { SignInGate } from './components/SignInGate';
-import { UploadCaptureModal } from './components/UploadCaptureModal';
-import { VideoEditorStudio } from './components/VideoEditorStudio';
-import { ConsistencyView } from './components/ConsistencyView';
-import { PlacesView } from './components/PlacesView';
-import { PrivacyView } from './components/PrivacyView';
+import { SignInGate } from './features/auth/SignInGate';
+import { UploadCaptureModal } from './features/journal/UploadCaptureModal';
+import { VideoEditorStudio } from './features/studio/VideoEditorStudio';
+import { ConsistencyView } from './features/consistency/ConsistencyView';
+import { PlacesView } from './features/places/PlacesView';
+import { PrivacyView } from './features/privacy/PrivacyView';
 
 type NavSection = 'journal' | 'consistency' | 'places' | 'privacy';
 type FeedFilter = 'all' | 'archived' | MoodOption;

@@ -3,7 +3,7 @@ import { LocateFixed, MapPin, Play, Plus, Trash2, X } from 'lucide-react';
 import {
   createJourneyPlace,
   deleteJourneyPlace,
-} from '../lib/journalService';
+} from '../../services/journalService';
 import {
   formatEditorialDate,
   formatTimecode,
@@ -11,7 +11,7 @@ import {
   SCHEMA_LIMITS,
   type JournalEntry,
   type JourneyPlace,
-} from '../types/journal';
+} from '../../types/journal';
 
 interface PlacesViewProps {
   uid: string;

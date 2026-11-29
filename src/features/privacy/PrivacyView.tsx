@@ -13,9 +13,9 @@ import {
   type JournalEntry,
   type JourneyPlace,
   type UserProfile,
-} from '../types/journal';
-import { updateUserProfileSettings } from '../lib/journalService';
-import { purgeOwnerVault } from '../lib/videoVault';
+} from '../../types/journal';
+import { updateUserProfileSettings } from '../../services/journalService';
+import { purgeOwnerVault } from '../../services/videoVault';
 
 interface PrivacyViewProps {
   user: User;

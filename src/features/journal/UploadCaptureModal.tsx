@@ -16,13 +16,13 @@ import {
   MOOD_LABELS,
   SCHEMA_LIMITS,
   type MoodOption,
-} from '../types/journal';
+} from '../../types/journal';
 import {
   extractVideoMetadataAndPoster,
   saveVideoToVault,
   validateVideoFile,
-} from '../lib/videoVault';
-import { createJournalEntry, generateSafeDocId } from '../lib/journalService';
+} from '../../services/videoVault';
+import { createJournalEntry, generateSafeDocId } from '../../services/journalService';
 
 interface UploadCaptureModalProps {
   uid: string;

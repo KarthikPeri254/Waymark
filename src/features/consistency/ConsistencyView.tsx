@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Play } from 'lucide-react';
-import { computeConsistencyStats } from '../lib/consistency';
-import { updateUserProfileSettings } from '../lib/journalService';
+import { computeConsistencyStats } from '../../utils/consistency';
+import { updateUserProfileSettings } from '../../services/journalService';
 import {
   formatEditorialDate,
   formatTimecode,
@@ -9,7 +9,7 @@ import {
   SCHEMA_LIMITS,
   type JournalEntry,
   type UserProfile,
-} from '../types/journal';
+} from '../../types/journal';
 
 interface ConsistencyViewProps {
   uid: string;
